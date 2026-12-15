@@ -1,16 +1,308 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../services/api";
 
-type Vehicle = { id:number; name:string; brand:string; model:string; year:number; category:string; transmission:string; fuel_type:string; seating_capacity:number; doors:number; registration_number:string; daily_price:number|null; description:string; features:string[]; is_available:boolean; is_featured:boolean; is_archived?:boolean };
-const blank = {name:"",brand:"",model:"",year:new Date().getFullYear(),category:"",transmission:"",fuel_type:"",seating_capacity:5,doors:4,registration_number:"",daily_price:"",description:"",features:"",is_available:true,is_featured:false};
-const field="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm";
-export default function AdminVehicles(){
- const [rows,setRows]=useState<Vehicle[]>([]),[form,setForm]=useState<any>(blank),[editing,setEditing]=useState<number|null>(null),[showForm,setShowForm]=useState(false),[search,setSearch]=useState(""),[archived,setArchived]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false),[images,setImages]=useState<FileList|null>(null);
- const load=async()=>{try{const r=await api.get<any>("/admin/vehicles/",{search,is_archived:archived?"true":"false",page_size:100});setRows(Array.isArray(r)?r:(r.results||[]));setError("");}catch(e){setError(e instanceof Error?e.message:"Could not load vehicles.");}};
- useEffect(()=>{void load();},[search,archived]);
- const start=(v?:Vehicle)=>{setEditing(v?.id??null);setShowForm(true);setForm(v?{...v,daily_price:v.daily_price??"",features:(v.features||[]).join(", ")}:{...blank});setImages(null);};
- const save=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{const payload={...form,year:Number(form.year),seating_capacity:Number(form.seating_capacity),doors:Number(form.doors),daily_price:form.daily_price===""?null:Number(form.daily_price),features:String(form.features).split(",").map((x:string)=>x.trim()).filter(Boolean)};if(editing)await api.patch(`/admin/vehicles/${editing}/`,payload);else await api.post("/admin/vehicles/",payload);if(images&&editing){for(const file of Array.from(images)){const fd=new FormData();fd.append("image",file);await api.post(`/admin/vehicles/${editing}/images/`,fd);}}setForm({...blank});setEditing(null);setShowForm(false);setImages(null);await load();}catch(e){setError(e instanceof Error?e.message:"Could not save vehicle.");}finally{setBusy(false);}};
- const archive=async(v:Vehicle)=>{if(!window.confirm(`${v.is_archived?"Restore":"Archive"} ${v.name}?`))return;try{await api.post(`/admin/vehicles/${v.id}/${v.is_archived?"restore/":"archive/"}`,{});await load();}catch(e){setError(e instanceof Error?e.message:"Action failed.");}};
- return <main className="mx-auto max-w-7xl px-4 py-8"><Link to="/admin" className="text-sm text-[#8B1A3A]">← Dashboard</Link><h1 className="my-3 text-3xl font-bold text-[#4A0D20]">Vehicle Management</h1>{error&&<p role="alert" className="mb-3 rounded bg-red-50 p-3 text-red-700">{error}</p>}<div className="mb-4 flex flex-wrap gap-3"><input className={field+" max-w-md"} placeholder="Search vehicles" value={search} onChange={e=>setSearch(e.target.value)}/><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/> Show archived</label><button onClick={()=>start()} className="rounded-lg bg-[#8B1A3A] px-4 py-2 text-white">+ Add vehicle</button></div>{showForm?<form onSubmit={save} className="mb-6 grid gap-3 rounded-xl border p-4 sm:grid-cols-2">{(["name","brand","model","year","category","transmission","fuel_type","seating_capacity","doors","registration_number","daily_price","description","features"] as const).map(k=><label key={k} className="text-sm capitalize">{k.replaceAll("_"," ")}<input required={["name","brand","model"].includes(k)} className={field} value={form[k]??""} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!form.is_available} onChange={e=>setForm({...form,is_available:e.target.checked})}/> Available</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!form.is_featured} onChange={e=>setForm({...form,is_featured:e.target.checked})}/> Featured</label>{editing!==null&&<label className="text-sm">Add images<input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e=>setImages(e.target.files)} className="block"/></label>}<div className="flex gap-2"><button disabled={busy} className="rounded bg-[#8B1A3A] px-4 py-2 text-white">{busy?"Saving…":"Save vehicle"}</button><button type="button" onClick={()=>{setEditing(null);setShowForm(false);setForm({...blank});}} className="rounded border px-4 py-2">Cancel</button></div></form>:null}<div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-[#fbf5f7]"><tr>{["Vehicle","Category","Daily price","Availability","Actions"].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{rows.map(v=><tr key={v.id} className="border-t"><td className="p-3 font-semibold">{v.name}<p className="text-xs text-gray-500">{v.brand} {v.model} · {v.year}</p></td><td className="p-3">{v.category}</td><td className="p-3">{v.daily_price==null?"On request":`৳${v.daily_price}`}</td><td className="p-3">{v.is_archived?"Archived":v.is_available?"Available":"Unavailable"}</td><td className="p-3"><button onClick={()=>start(v)} className="mr-3 text-[#8B1A3A] underline">Edit</button><button onClick={()=>void archive(v)} className="text-[#8B1A3A] underline">{v.is_archived?"Restore":"Archive"}</button></td></tr>)}{!rows.length&&<tr><td colSpan={5} className="p-6 text-center text-gray-500">No vehicles found.</td></tr>}</tbody></table></div></main>;
+type Vehicle = {
+  id: number;
+  name: string;
+  brand: string;
+  model: string;
+  year: number | null;
+  category: string;
+  transmission: string;
+  fuel_type: string;
+  seating_capacity: number;
+  doors: number | null;
+  registration_number: string;
+  daily_price: number | null;
+  description: string;
+  features: string[];
+  is_available: boolean;
+  is_featured: boolean;
+  is_archived?: boolean;
+};
+
+type VehicleForm = {
+  name: string;
+  brand: string;
+  model: string;
+  year: string | number;
+  category: string;
+  transmission: string;
+  fuel_type: string;
+  seating_capacity: string | number;
+  doors: string | number;
+  registration_number: string;
+  daily_price: string | number;
+  description: string;
+  features: string;
+  is_available: boolean;
+  is_featured: boolean;
+};
+
+const blank: VehicleForm = {
+  name: "",
+  brand: "",
+  model: "",
+  year: new Date().getFullYear(),
+  category: "",
+  transmission: "",
+  fuel_type: "",
+  seating_capacity: 5,
+  doors: 4,
+  registration_number: "",
+  daily_price: "",
+  description: "",
+  features: "",
+  is_available: true,
+  is_featured: false,
+};
+
+const field = "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#8B1A3A] focus:outline-none focus:ring-1 focus:ring-[#8B1A3A]";
+const requiredFields = new Set(["name", "brand", "model", "category", "transmission", "fuel_type", "seating_capacity"]);
+const labels: Record<string, string> = {
+  name: "Vehicle name",
+  brand: "Brand",
+  model: "Model",
+  year: "Year",
+  category: "Category",
+  transmission: "Transmission",
+  fuel_type: "Fuel type",
+  seating_capacity: "Seating capacity",
+  doors: "Doors",
+  registration_number: "Registration number",
+  daily_price: "Daily price (BDT)",
+  description: "Description",
+  features: "Features (comma separated)",
+};
+
+export default function AdminVehicles() {
+  const [rows, setRows] = useState<Vehicle[]>([]);
+  const [form, setForm] = useState<VehicleForm>({ ...blank });
+  const [editing, setEditing] = useState<number | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [search, setSearch] = useState("");
+  const [archived, setArchived] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [images, setImages] = useState<File[]>([]);
+
+  const load = async () => {
+    try {
+      const response = await api.get<any>("/admin/vehicles/", {
+        search,
+        is_archived: archived ? "true" : "false",
+        page_size: 100,
+      });
+      setRows(Array.isArray(response) ? response : response.results || []);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load vehicles.");
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, [search, archived]);
+
+  const start = (vehicle?: Vehicle) => {
+    setEditing(vehicle?.id ?? null);
+    setShowForm(true);
+    setForm(
+      vehicle
+        ? {
+            ...vehicle,
+            year: vehicle.year ?? "",
+            doors: vehicle.doors ?? "",
+            daily_price: vehicle.daily_price ?? "",
+            features: (vehicle.features || []).join(", "),
+          }
+        : { ...blank },
+    );
+    setImages([]);
+    setError("");
+  };
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    const pendingImages = [...images];
+
+    try {
+      const payload = {
+        ...form,
+        year: form.year === "" ? null : Number(form.year),
+        seating_capacity: Number(form.seating_capacity),
+        doors: form.doors === "" ? null : Number(form.doors),
+        daily_price: form.daily_price === "" ? null : Number(form.daily_price),
+        registration_number: form.registration_number.trim() || null,
+        features: String(form.features)
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean),
+      };
+
+      // Create first to obtain the vehicle ID, then upload its selected photos.
+      let vehicleId = editing;
+      if (vehicleId !== null) {
+        await api.patch(`/admin/vehicles/${vehicleId}/`, payload);
+      } else {
+        const created = await api.post<{ id: number }>("/admin/vehicles/", payload);
+        vehicleId = created.id;
+        setEditing(vehicleId);
+      }
+
+      while (pendingImages.length > 0) {
+        const body = new FormData();
+        body.append("image", pendingImages[0]);
+        await api.post(`/admin/vehicles/${vehicleId}/images/`, body);
+        pendingImages.shift();
+        setImages([...pendingImages]);
+      }
+
+      setForm({ ...blank });
+      setEditing(null);
+      setShowForm(false);
+      setImages([]);
+      await load();
+    } catch (err) {
+      // Keep only photos that were not uploaded, so retrying will not duplicate successful uploads.
+      setImages([...pendingImages]);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not save the vehicle. If it was already created, edit it and retry the image upload.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const archive = async (vehicle: Vehicle) => {
+    if (!window.confirm(`${vehicle.is_archived ? "Restore" : "Archive"} ${vehicle.name}?`)) return;
+    try {
+      await api.post(`/admin/vehicles/${vehicle.id}/${vehicle.is_archived ? "restore/" : "archive/"}`, {});
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Action failed.");
+    }
+  };
+
+  const updateField = (key: keyof VehicleForm, value: string | boolean) => {
+    setForm((current) => ({ ...current, [key]: value }));
+  };
+
+  return (
+    <main className="mx-auto max-w-7xl px-4 py-8">
+      <Link to="/admin" className="text-sm text-[#8B1A3A]">← Dashboard</Link>
+      <h1 className="my-3 text-3xl font-bold text-[#4A0D20]">Vehicle Management</h1>
+
+      {error && <p role="alert" className="mb-3 rounded bg-red-50 p-3 text-red-700">{error}</p>}
+
+      <div className="mb-4 flex flex-wrap gap-3">
+        <input className={`${field} max-w-md`} placeholder="Search vehicles" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={archived} onChange={(event) => setArchived(event.target.checked)} />
+          Show archived
+        </label>
+        <button onClick={() => start()} className="rounded-lg bg-[#8B1A3A] px-4 py-2 text-white">+ Add vehicle</button>
+      </div>
+
+      {showForm && (
+        <form onSubmit={save} className="mb-6 grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
+          {(["name", "brand", "model", "year", "category", "transmission", "fuel_type", "seating_capacity", "doors", "registration_number", "daily_price", "description", "features"] as const).map((key) => (
+            <label key={key} className="text-sm">
+              <span className="mb-1 block capitalize">
+                {labels[key]}
+                {requiredFields.has(key) && <span className="ml-1 font-semibold text-red-600" aria-label="required">*</span>}
+              </span>
+              {key === "category" ? (
+                <select required className={field} value={form[key]} onChange={(event) => updateField(key, event.target.value)}>
+                  <option value="">Select category</option>
+                  {(["Sedan", "SUV", "Van", "Pickup", "Luxury", "Hatchback", "MPV", "Minibus", "Bus"]).map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              ) : key === "transmission" ? (
+                <select required className={field} value={form[key]} onChange={(event) => updateField(key, event.target.value)}>
+                  <option value="">Select transmission</option>
+                  {(["Automatic", "Manual"]).map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              ) : key === "fuel_type" ? (
+                <select required className={field} value={form[key]} onChange={(event) => updateField(key, event.target.value)}>
+                  <option value="">Select fuel type</option>
+                  {(["Diesel", "Petrol", "Electric", "Hybrid"]).map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              ) : (
+                <input
+                  required={requiredFields.has(key)}
+                  type={["year", "seating_capacity", "doors", "daily_price"].includes(key) ? "number" : "text"}
+                  min={key === "seating_capacity" ? 1 : key === "daily_price" ? 0 : undefined}
+                  className={field}
+                  value={form[key] ?? ""}
+                  onChange={(event) => updateField(key, event.target.value)}
+                />
+              )}
+            </label>
+          ))}
+
+          <label className="text-sm sm:col-span-2">
+            <span className="mb-1 block">Vehicle photos <span className="text-xs text-gray-500">(optional)</span></span>
+            <input
+              type="file"
+              multiple
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setImages(Array.from(event.target.files ?? []))}
+              className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#fbf5f7] file:px-3 file:py-2 file:text-[#4A0D20]"
+            />
+            <span className="mt-1 block text-xs text-gray-500">JPG, PNG or WebP · up to 5 MB per image · maximum 12 images per vehicle.</span>
+            {images.length > 0 && <span className="mt-1 block text-xs text-[#4A0D20]">{images.length} image(s) selected.</span>}
+          </label>
+
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.is_available} onChange={(event) => updateField("is_available", event.target.checked)} />
+            Available
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.is_featured} onChange={(event) => updateField("is_featured", event.target.checked)} />
+            Featured
+          </label>
+
+          <div className="flex gap-2 sm:col-span-2">
+            <button disabled={busy} className="rounded-lg bg-[#8B1A3A] px-4 py-2 text-white disabled:opacity-60">
+              {busy ? "Saving…" : editing === null ? "Create vehicle" : "Save vehicle"}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => { setEditing(null); setShowForm(false); setForm({ ...blank }); setImages([]); setError(""); }}
+              className="rounded-lg border px-4 py-2"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="overflow-x-auto rounded-xl border">
+        <table className="w-full min-w-[700px] text-left text-sm">
+          <thead className="bg-[#fbf5f7]"><tr>{["Vehicle", "Category", "Daily price", "Availability", "Actions"].map((heading) => <th key={heading} className="p-3">{heading}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((vehicle) => (
+              <tr key={vehicle.id} className="border-t">
+                <td className="p-3 font-semibold">{vehicle.name}<p className="text-xs text-gray-500">{vehicle.brand} {vehicle.model} · {vehicle.year}</p></td>
+                <td className="p-3">{vehicle.category}</td>
+                <td className="p-3">{vehicle.daily_price == null ? "On request" : `৳${vehicle.daily_price}`}</td>
+                <td className="p-3">{vehicle.is_archived ? "Archived" : vehicle.is_available ? "Available" : "Unavailable"}</td>
+                <td className="p-3">
+                  <button onClick={() => start(vehicle)} className="mr-3 text-[#8B1A3A] underline">Edit</button>
+                  <button onClick={() => void archive(vehicle)} className="text-[#8B1A3A] underline">{vehicle.is_archived ? "Restore" : "Archive"}</button>
+                </td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={5} className="p-6 text-center text-gray-500">No vehicles found.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </main>
+  );
 }
