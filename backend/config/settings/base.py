@@ -103,16 +103,19 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-# Media storage backend is chosen in Phase 4 (external object storage).
+# Vehicle media is stored in ImageKit when its credentials are configured.
+# Keep local FileSystemStorage as the development/test fallback.
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
 
-# Media (vehicle photos). With MEDIA_BUCKET_NAME set, files go to S3-compatible storage
-# (Cloudflare R2, AWS S3, Backblaze B2, Supabase, ...). Without it they use the local
-# disk, which is fine for development but is wiped on every Render deploy.
-if env("MEDIA_BUCKET_NAME", default=""):
+IMAGEKIT_PRIVATE_KEY = env("IMAGEKIT_PRIVATE_KEY", default="")
+IMAGEKIT_URL_ENDPOINT = env("IMAGEKIT_URL_ENDPOINT", default="").rstrip("/")
+
+if IMAGEKIT_PRIVATE_KEY and IMAGEKIT_URL_ENDPOINT:
+    STORAGES["default"] = {"BACKEND": "vehicles.storage.ImageKitStorage"}
+elif env("MEDIA_BUCKET_NAME", default=""):
     STORAGES["default"] = {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
