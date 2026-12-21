@@ -1,15 +1,15 @@
-
 import React from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import type { Car } from "../types/car.types";
 
 const COLORS = {
-  black: "#4A0D20",
-blackSoft: "#5A1028",
-  red: "#E31E24",
-  redDark: "#B5121B",
+  red: "#FF2428",
+  burgundy: "#96101A",
+  charcoal: "#45444A",
+  black: "#080808",
   white: "#FFFFFF",
-  muted: "#B8B8B8",
-  border: "rgba(255,255,255,0.12)",
+  muted: "#D0C5C7",
+  border: "rgba(255,255,255,0.13)",
 };
 
 const iconStyle: React.CSSProperties = {
@@ -50,10 +50,30 @@ const GearIcon = () => (
   </svg>
 );
 
+const CarIcon = () => (
+  <svg
+    width="25"
+    height="19"
+    viewBox="0 0 32 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M5 15L7.5 8.5C8 7.2 9 6.5 10.5 6.5H22C23.5 6.5 24.5 7.2 25 8.5L27 15" />
+    <path d="M3 15H29V19H3V15Z" />
+    <path d="M7 15L9 11H23L25 15" />
+    <circle cx="9" cy="19" r="2.5" fill="#080808" />
+    <circle cx="23" cy="19" r="2.5" fill="#080808" />
+  </svg>
+);
+
 const styles: Record<string, React.CSSProperties> = {
   card: {
     width: "100%",
     minWidth: 0,
+    height: "100%",
     background: COLORS.black,
     borderRadius: 26,
     overflow: "hidden",
@@ -61,16 +81,19 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     border: "1px solid rgba(0,0,0,0.06)",
-    transition: "transform 350ms cubic-bezier(0.22,1,0.36,1), box-shadow 350ms ease",
+    transition:
+      "transform 350ms cubic-bezier(0.22,1,0.36,1), box-shadow 350ms ease",
     boxShadow: "0 12px 30px rgba(0,0,0,0.10)",
   },
+
   imageWrap: {
-  position: "relative",
-  height: "clamp(175px, 22vw, 245px)",
-  overflow: "hidden",
-  background: "#EDEDED",
-  flexShrink: 0,
-},
+    position: "relative",
+    height: "clamp(175px, 22vw, 245px)",
+    overflow: "hidden",
+    background: "#EDEDED",
+    flexShrink: 0,
+  },
+
   image: {
     display: "block",
     width: "100%",
@@ -79,13 +102,14 @@ const styles: Record<string, React.CSSProperties> = {
     objectPosition: "center",
     transition: "transform 550ms cubic-bezier(0.22,1,0.36,1)",
   },
+
   categoryBadge: {
     position: "absolute",
     top: 16,
     left: 16,
     padding: "9px 14px",
     borderRadius: 10,
-    background: "rgba(139,26,58,0.88)",
+    background: "rgba(150,16,26,0.92)",
     color: COLORS.white,
     fontSize: 11,
     fontWeight: 800,
@@ -93,38 +117,42 @@ const styles: Record<string, React.CSSProperties> = {
     textTransform: "uppercase",
     backdropFilter: "blur(8px)",
   },
+
   unavailableBadge: {
     position: "absolute",
     bottom: 16,
     left: 16,
     padding: "7px 12px",
     borderRadius: 10,
-    background: "rgba(0,0,0,0.72)",
+    background: "rgba(8,8,8,0.82)",
     color: COLORS.white,
     fontSize: 11,
     fontWeight: 800,
     letterSpacing: "1px",
     textTransform: "uppercase",
   },
+
   details: {
-  padding: "clamp(16px, 2.5vw, 22px) clamp(14px, 2.5vw, 22px) 24px",
-  background: "linear-gradient(145deg, #5A1028, #4A0D20)",
-  color: COLORS.white,
-  display: "flex",
-  flexDirection: "column",
-  gap: 0,
-  flex: 1,
-  minWidth: 0,
-  boxSizing: "border-box",
-},
+    padding: "clamp(16px, 2.5vw, 22px) clamp(14px, 2.5vw, 22px) 24px",
+    background: "linear-gradient(145deg, #96101A 0%, #080808 145%)",
+    color: COLORS.white,
+    display: "flex",
+    flexDirection: "column",
+    gap: 0,
+    flex: 1,
+    minWidth: 0,
+    boxSizing: "border-box",
+  },
+
   group: {
     margin: 0,
-    color: "#D0D0D0",
+    color: "#E4D8DA",
     fontSize: 11,
     fontWeight: 700,
     letterSpacing: "2px",
     textTransform: "uppercase",
   },
+
   accentLine: {
     width: 42,
     height: 3,
@@ -133,52 +161,62 @@ const styles: Record<string, React.CSSProperties> = {
     marginTop: 9,
     marginBottom: 12,
   },
+
   title: {
-  margin: 0,
-  fontSize: "clamp(20px, 2vw, 28px)",
-  lineHeight: 1.15,
-  fontWeight: 900,
-  letterSpacing: "-0.5px",
-  overflowWrap: "anywhere",
-  minWidth: 0,
-},
+    margin: 0,
+    fontSize: "clamp(20px, 2vw, 28px)",
+    lineHeight: 1.15,
+    fontWeight: 900,
+    letterSpacing: "-0.5px",
+    overflowWrap: "anywhere",
+    minWidth: 0,
+  },
+
   brand: {
     color: COLORS.white,
   },
+
   model: {
     color: COLORS.red,
   },
+
   similar: {
     margin: "7px 0 0",
     fontSize: 12,
     color: COLORS.muted,
   },
+
   divider: {
     height: 1,
     background: COLORS.border,
     margin: "20px 0",
+    flexShrink: 0,
   },
+
   specs: {
-  display: "grid",
-  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-  columnGap: 8,
-  rowGap: 16,
-  minWidth: 0,
-},
+    display: "grid",
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    columnGap: 8,
+    rowGap: 16,
+    minWidth: 0,
+  },
+
   spec: {
-  minWidth: 0,
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  color: "#F4F4F4",
-  fontSize: 12,
-  fontWeight: 500,
-  lineHeight: 1.4,
-},
+    minWidth: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    color: "#F4F4F4",
+    fontSize: 12,
+    fontWeight: 500,
+    lineHeight: 1.4,
+  },
+
   specLabel: {
     minWidth: 0,
     overflowWrap: "anywhere",
   },
+
   transmission: {
     display: "flex",
     alignItems: "center",
@@ -187,6 +225,30 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#F4F4F4",
     fontSize: 12,
     fontWeight: 500,
+  },
+
+  bookButton: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    alignSelf: "flex-end",
+    marginTop: "auto",
+    minWidth: 184,
+    minHeight: 48,
+    boxSizing: "border-box",
+    padding: "13px 22px",
+    border: "1px solid rgba(255,255,255,0.35)",
+    borderRadius: 12,
+    background: "linear-gradient(135deg, #FF2428 0%, #96101A 100%)",
+    color: COLORS.white,
+    fontSize: 12,
+    fontWeight: 900,
+    letterSpacing: "1.4px",
+    cursor: "pointer",
+    boxShadow: "0 7px 18px rgba(8,8,8,0.24)",
+    transition:
+      "transform 280ms cubic-bezier(0.22,1,0.36,1), box-shadow 280ms ease, filter 280ms ease",
   },
 };
 
@@ -197,84 +259,197 @@ interface CarCardProps {
 
 const CarCard: React.FC<CarCardProps> = ({ car, onClick }) => {
   const [hovered, setHovered] = React.useState(false);
+  const [bookHovered, setBookHovered] = React.useState(false);
+  const [isBooking, setIsBooking] = React.useState(false);
+
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const handleBookNow = (
+    event: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    event.stopPropagation();
+
+    if (isBooking) return;
+
+    setIsBooking(true);
+  };
+
+  const handleCarAnimationEnd = (
+    event: React.AnimationEvent<HTMLSpanElement>
+  ) => {
+    if (event.animationName !== "khazaCarDrive" || !isBooking) return;
+
+    navigate(`/book/${encodeURIComponent(car.slug)}${location.search}`);
+  };
 
   return (
-    <article
-      style={{
-        ...styles.card,
-        transform: hovered ? "translateY(-5px)" : "translateY(0)",
-        boxShadow: hovered
-          ? "0 24px 48px rgba(0,0,0,0.18)"
-          : "0 12px 30px rgba(0,0,0,0.10)",
-      }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onClick={() => onClick(car)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onClick(car);
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label={`View details for ${car.brand} ${car.model}`}
-    >
-      {/* Clean vehicle image */}
-      <div style={styles.imageWrap}>
-        <img
-          src={car.images?.[0]}
-          alt={`${car.brand} ${car.model}`}
-          loading="lazy"
-          style={{
-            ...styles.image,
-            transform: hovered ? "scale(1.045)" : "scale(1)",
-          }}
-        />
+    <>
+      <style>
+        {`
+          @keyframes khazaCarJump {
+            0%, 100% {
+              transform: translateY(0);
+            }
+            35% {
+              transform: translateY(-5px) rotate(-5deg);
+            }
+            65% {
+              transform: translateY(1px) rotate(3deg);
+            }
+          }
 
-        <span style={styles.categoryBadge}>{car.category}</span>
-        {car.available === false && <span style={styles.unavailableBadge}>Currently unavailable</span>}
-      </div>
+          @keyframes khazaCarDrive {
+            0% {
+              transform: translateX(0) scale(1);
+              opacity: 1;
+            }
+            35% {
+              transform: translateX(12px) translateY(-3px) scale(1.08);
+            }
+            100% {
+              transform: translateX(95px) scale(0.75);
+              opacity: 0;
+            }
+          }
 
-      {/* Vehicle title and specifications below the image */}
-      <div style={styles.details}>
-        <p style={styles.group}>{car.group || car.category}</p>
-        <div style={styles.accentLine} />
+          @media (prefers-reduced-motion: reduce) {
+            .khaza-book-car {
+              animation-duration: 1ms !important;
+              animation-iteration-count: 1 !important;
+            }
+          }
+        `}
+      </style>
 
-        <h3 style={styles.title}>
-          <span style={styles.brand}>{car.brand} </span>
-          <span style={styles.model}>{car.model}</span>
-        </h3>
+      <article
+        style={{
+          ...styles.card,
+          transform: hovered ? "translateY(-5px)" : "translateY(0)",
+          boxShadow: hovered
+            ? "0 24px 48px rgba(0,0,0,0.20)"
+            : "0 12px 30px rgba(0,0,0,0.10)",
+        }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => {
+          setHovered(false);
+          setBookHovered(false);
+        }}
+        onClick={() => onClick(car)}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
 
-        <p style={styles.similar}>Or similar vehicle</p>
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onClick(car);
+          }
+        }}
+        role="button"
+        tabIndex={0}
+        aria-label={`View details for ${car.brand} ${car.model}`}
+      >
+        <div style={styles.imageWrap}>
+          <img
+            src={car.images?.[0]}
+            alt={`${car.brand} ${car.model}`}
+            loading="lazy"
+            style={{
+              ...styles.image,
+              transform: hovered ? "scale(1.045)" : "scale(1)",
+            }}
+          />
 
-        <div style={styles.divider} />
+          <span style={styles.categoryBadge}>{car.category}</span>
 
-        <div style={styles.specs}>
-          <div style={styles.spec}>
-            <FuelIcon />
-            <span style={styles.specLabel}>{car.fuel}</span>
-          </div>
-
-          {car.doors > 0 && (
-            <div style={styles.spec}>
-              <DoorIcon />
-              <span style={styles.specLabel}>{car.doors} Doors</span>
-            </div>
+          {car.available === false && (
+            <span style={styles.unavailableBadge}>
+              Currently unavailable
+            </span>
           )}
+        </div>
 
-          <div style={styles.spec}>
-            <PeopleIcon />
-            <span style={styles.specLabel}>{car.people} People</span>
+        <div style={styles.details}>
+          <p style={styles.group}>{car.group || car.category}</p>
+
+          <div style={styles.accentLine} />
+
+          <h3 style={styles.title}>
+            <span style={styles.brand}>{car.brand} </span>
+            <span style={styles.model}>{car.model}</span>
+          </h3>
+
+          <p style={styles.similar}>Or similar vehicle</p>
+
+          <div style={styles.divider} />
+
+          <div style={styles.specs}>
+            <div style={styles.spec}>
+              <FuelIcon />
+              <span style={styles.specLabel}>{car.fuel}</span>
+            </div>
+
+            {car.doors > 0 && (
+              <div style={styles.spec}>
+                <DoorIcon />
+                <span style={styles.specLabel}>{car.doors} Doors</span>
+              </div>
+            )}
+
+            <div style={styles.spec}>
+              <PeopleIcon />
+              <span style={styles.specLabel}>{car.people} People</span>
+            </div>
           </div>
-        </div>
 
-        <div style={styles.transmission}>
-          <GearIcon />
-          <span>{car.transmission}</span>
+          <div style={styles.transmission}>
+            <GearIcon />
+            <span>{car.transmission}</span>
+          </div>
+
+          <button
+            type="button"
+            disabled={isBooking}
+            style={{
+              ...styles.bookButton,
+              overflow: "hidden",
+              opacity: isBooking ? 0.95 : 1,
+              cursor: isBooking ? "default" : "pointer",
+              transform:
+                bookHovered && !isBooking
+                  ? "translateY(-3px) scale(1.02)"
+                  : "translateY(0) scale(1)",
+              boxShadow: bookHovered
+                ? "0 12px 26px rgba(255,36,40,0.30)"
+                : "0 7px 18px rgba(8,8,8,0.24)",
+              filter: bookHovered ? "brightness(1.12)" : "brightness(1)",
+            }}
+            onClick={handleBookNow}
+            onMouseEnter={() => setBookHovered(true)}
+            onMouseLeave={() => setBookHovered(false)}
+            aria-label={`Book ${car.brand} ${car.model}`}
+          >
+            <span>{isBooking ? "BOOKING..." : "BOOK NOW"}</span>
+
+            <span
+              className="khaza-book-car"
+              onAnimationEnd={handleCarAnimationEnd}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                flexShrink: 0,
+                animation: isBooking
+                  ? "khazaCarDrive 650ms cubic-bezier(0.22,1,0.36,1) forwards"
+                  : bookHovered
+                    ? "khazaCarJump 550ms ease-in-out infinite"
+                    : "none",
+              }}
+            >
+              <CarIcon />
+            </span>
+          </button>
         </div>
-      </div>
-    </article>
+      </article>
+    </>
   );
 };
 
