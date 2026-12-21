@@ -79,7 +79,7 @@ export default function Footer() {
 
           <div className="flex gap-3">
             <a
-              href="https://facebook.com"
+              href="https://www.facebook.com/khazaenterprice"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Facebook"
