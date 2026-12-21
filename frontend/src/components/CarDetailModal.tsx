@@ -7,7 +7,6 @@ import {
   COLORS,
   FONTS,
   FONT_WEIGHTS,
-  SPACING,
   BORDER_RADIUS,
   TRANSITIONS,
   SHADOWS,
@@ -764,11 +763,14 @@ const CarDetailModal: React.FC<CarDetailModalProps> = ({
               <button
                 disabled={car.available === false || !car.slug}
                 onClick={() => {
-                  onClose();
-                  navigate(
-                    `/book/${encodeURIComponent(car.slug)}${bookingSearchParams(search)}`
-                  );
-                }}
+                 if (!car.slug || car.available === false) return;
+
+                 onClose();
+
+                navigate(
+                `/book/${encodeURIComponent(car.slug)}${bookingSearchParams(search)}`
+                 );
+             }}
                 style={{
                   padding: "12px 25px",
                   borderRadius: BORDER_RADIUS.lg,

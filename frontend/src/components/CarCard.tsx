@@ -276,12 +276,19 @@ const CarCard: React.FC<CarCardProps> = ({ car, onClick }) => {
   };
 
   const handleCarAnimationEnd = (
-    event: React.AnimationEvent<HTMLSpanElement>
-  ) => {
-    if (event.animationName !== "khazaCarDrive" || !isBooking) return;
+  event: React.AnimationEvent<HTMLSpanElement>
+) => {
+  if (event.animationName !== "khazaCarDrive" || !isBooking) return;
 
-    navigate(`/book/${encodeURIComponent(car.slug)}${location.search}`);
-  };
+  const slug = car.slug;
+
+  if (!slug) {
+    setIsBooking(false);
+    return;
+  }
+
+  navigate(`/book/${encodeURIComponent(slug)}${location.search}`);
+};
 
   return (
     <>
