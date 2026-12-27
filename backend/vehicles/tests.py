@@ -37,6 +37,11 @@ class VehicleModelTests(TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             make_vehicle(daily_price=-1)
 
+    def test_monthly_price_is_non_negative_and_nullable(self):
+        self.assertIsNone(make_vehicle().monthly_price)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            make_vehicle(monthly_price=-1)
+
     def test_is_bookable(self):
         v = make_vehicle()
         self.assertTrue(v.is_bookable)

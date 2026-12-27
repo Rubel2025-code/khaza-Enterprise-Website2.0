@@ -433,3 +433,75 @@ class AdminBookingTests(BookingTestCase):
 
     def test_unknown_reference_is_404(self):
         self.assertEqual(self.client_for(self.admin).get("/api/admin/bookings/KE-NOSUCH00/").status_code, 404)
+
+
+class DailyMonthlyBookingApiTests(BookingTestCase):
+    def test_existing_payload_defaults_to_daily(self):
+        response = self.create()
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["booking_type"], "daily")
+        self.assertEqual(response.json()["daily_rate"], 3000.0)
+
+    def test_monthly_booking_uses_monthly_rate_snapshot(self):
+        self.car.monthly_price = Decimal("45000.00")
+        self.car.save(update_fields=["monthly_price", "updated_at"])
+        response = self.create(booking_type="monthly")
+        self.assertEqual(response.status_code, 201, response.content)
+        data = response.json()
+        self.assertEqual(data["booking_type"], "monthly")
+        self.assertEqual(data["monthly_rate"], 45000.0)
+        self.assertIsNone(data["daily_rate"])
+        self.assertEqual(data["full_months"], 0)
+        self.assertEqual(data["extra_days"], 3)
+        self.assertIsNotNone(data["total_amount"])
+
+    def test_monthly_price_is_a_snapshot(self):
+        self.car.monthly_price = Decimal("45000.00")
+        self.car.save(update_fields=["monthly_price", "updated_at"])
+        created = self.create(booking_type="monthly")
+        self.assertEqual(created.status_code, 201, created.content)
+        reference = created.json()["reference"]
+        self.car.monthly_price = Decimal("52000.00")
+        self.car.save(update_fields=["monthly_price", "updated_at"])
+        details = self.client_for(self.alice).get(f"/api/bookings/{reference}/").json()
+        self.assertEqual(details["monthly_rate"], 45000.0)
+
+    def test_monthly_booking_rejects_more_than_12_calendar_months(self):
+        from . import services
+        start = self.day(1)
+        too_late = services.add_calendar_months(start, 12) + timedelta(days=1)
+        payload = {
+            "vehicle": self.car.slug,
+            "booking_type": "monthly",
+            "start_date": start.isoformat(),
+            "end_date": too_late.isoformat(),
+            "pickup_location": "Dhaka",
+        }
+        response = self.client_for(self.alice).post("/api/bookings/", payload, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_two_hour_pickup_dropoff_rule_is_enforced_by_api(self):
+        cases = [
+            ("10:00", "10:00"),
+            ("10:00", "09:59"),
+            ("10:00", "11:59"),
+        ]
+        for pickup, dropoff in cases:
+            response = self.create(
+                vehicle=self.other_car,
+                start=4,
+                end=4,
+                pickup_time=pickup,
+                dropoff_time=dropoff,
+            )
+            self.assertEqual(response.status_code, 400, (pickup, dropoff, response.content))
+
+    def test_two_hour_pickup_dropoff_boundary_is_accepted(self):
+        response = self.create(
+            vehicle=self.other_car,
+            start=4,
+            end=4,
+            pickup_time="10:00",
+            dropoff_time="12:00",
+        )
+        self.assertEqual(response.status_code, 201, response.content)

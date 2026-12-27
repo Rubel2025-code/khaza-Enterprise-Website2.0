@@ -206,3 +206,5 @@ JWT_REFRESH_COOKIE_SECURE = env.bool("JWT_REFRESH_COOKIE_SECURE", default=False)
 BOOKING_CANCELLATION_HOURS = env.int("BOOKING_CANCELLATION_HOURS", default=24)
 # Longest rental accepted online (inclusive days); longer rentals go through the office.
 BOOKING_MAX_RENTAL_DAYS = env.int("BOOKING_MAX_RENTAL_DAYS", default=90)
+# Monthly bookings are capped by calendar anniversaries, not a fixed day count.
+BOOKING_MAX_RENTAL_MONTHS = env.int("BOOKING_MAX_RENTAL_MONTHS", default=12)

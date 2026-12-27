@@ -83,6 +83,7 @@ class PublicListTests(ApiTestCase):
         self.assertNotIn("registration_number", row)
         self.assertNotIn("description", row)  # description/features only on the detail endpoint
         self.assertEqual(row["daily_price"], 3500.0)  # a number, not a string
+        self.assertIn("monthly_price", row)
         self.assertIsInstance(row["images"], list)
 
     def test_price_on_request_is_null(self):
@@ -269,12 +270,18 @@ class AdminVehicleTests(ApiTestCase):
             self.assertEqual(getattr(self.as_customer(), method)(url, {}, format="json").status_code, 403, (method, url))
 
     def test_create(self):
-        res = self.as_admin().post("/api/admin/vehicles/", {**self.payload, "daily_price": "4500.50"}, format="json")
+        res = self.as_admin().post(
+            "/api/admin/vehicles/",
+            {**self.payload, "daily_price": "4500.50", "monthly_price": "45000.00"},
+            format="json",
+        )
         self.assertEqual(res.status_code, 201)
         self.assertEqual(res.data["slug"], "toyota-premio")
         self.assertEqual(res.data["images"], [])
         self.assertFalse(res.data["is_archived"])
-        self.assertEqual(Vehicle.objects.get().daily_price, Decimal("4500.50"))
+        created = Vehicle.objects.get()
+        self.assertEqual(created.daily_price, Decimal("4500.50"))
+        self.assertEqual(created.monthly_price, Decimal("45000.00"))
 
     def test_create_with_null_price_and_features(self):
         res = self.as_admin().post(
@@ -282,6 +289,7 @@ class AdminVehicleTests(ApiTestCase):
         )
         self.assertEqual(res.status_code, 201)
         self.assertIsNone(res.data["daily_price"])
+        self.assertIsNone(res.data["monthly_price"])
         self.assertEqual(res.data["features"], ["AC", "USB"])
 
     def test_invalid_input_rejected(self):
@@ -289,6 +297,7 @@ class AdminVehicleTests(ApiTestCase):
         bad = [
             {**self.payload, "category": "Spaceship"},
             {**self.payload, "daily_price": "-5"},
+            {**self.payload, "monthly_price": "-5"},
             {**self.payload, "seating_capacity": 0},
             {**self.payload, "year": 1900},
             {**self.payload, "features": "not-a-list"},

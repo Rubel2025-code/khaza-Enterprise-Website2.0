@@ -10,7 +10,7 @@ ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
 PUBLIC_FIELDS = [
     "id", "slug", "name", "brand", "model", "group", "year", "category", "transmission",
-    "fuel_type", "seating_capacity", "doors", "daily_price", "is_available", "is_featured", "images",
+    "fuel_type", "seating_capacity", "doors", "daily_price", "monthly_price", "is_available", "is_featured", "images",
 ]
 
 
@@ -31,6 +31,9 @@ class VehicleListSerializer(serializers.ModelSerializer):
     daily_price = serializers.DecimalField(
         max_digits=10, decimal_places=2, coerce_to_string=False, allow_null=True, read_only=True
     )
+    monthly_price = serializers.DecimalField(
+        max_digits=10, decimal_places=2, coerce_to_string=False, allow_null=True, read_only=True
+    )
     images = VehicleImageSerializer(many=True, read_only=True)
 
     class Meta:
@@ -49,6 +52,9 @@ class AdminVehicleSerializer(serializers.ModelSerializer):
     daily_price = serializers.DecimalField(
         max_digits=10, decimal_places=2, min_value=0, coerce_to_string=False, required=False, allow_null=True
     )
+    monthly_price = serializers.DecimalField(
+        max_digits=10, decimal_places=2, min_value=0, coerce_to_string=False, required=False, allow_null=True
+    )
     registration_number = serializers.CharField(max_length=50, required=False, allow_null=True, allow_blank=True)
     features = serializers.ListField(
         child=serializers.CharField(max_length=100), required=False, max_length=30
@@ -59,7 +65,7 @@ class AdminVehicleSerializer(serializers.ModelSerializer):
         model = Vehicle
         fields = [
             "id", "slug", "name", "brand", "model", "group", "year", "category", "transmission",
-            "fuel_type", "seating_capacity", "doors", "registration_number", "daily_price",
+            "fuel_type", "seating_capacity", "doors", "registration_number", "daily_price", "monthly_price",
             "description", "features", "is_available", "is_featured", "is_archived", "images",
             "created_at", "updated_at",
         ]

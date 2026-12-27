@@ -10,7 +10,7 @@ class VehicleImageInline(admin.TabularInline):
 
 @admin.register(Vehicle)
 class VehicleAdmin(admin.ModelAdmin):
-    list_display = ("name", "category", "seating_capacity", "daily_price", "is_available", "is_featured", "is_archived")
+    list_display = ("name", "category", "seating_capacity", "daily_price", "monthly_price", "is_available", "is_featured", "is_archived")
     list_filter = ("category", "fuel_type", "transmission", "is_available", "is_featured", "is_archived")
     search_fields = ("name", "brand", "model", "registration_number")
     prepopulated_fields = {"slug": ("brand", "model")}

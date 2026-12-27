@@ -30,6 +30,10 @@ class Booking(TimeStampedModel):
     the 5th, 6th and 7th (3 rental days). The overlap guard uses the same convention.
     """
 
+    class BookingType(models.TextChoices):
+        DAILY = "daily", "Daily"
+        MONTHLY = "monthly", "Monthly"
+
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
         CONFIRMED = "confirmed", "Confirmed"
@@ -41,6 +45,9 @@ class Booking(TimeStampedModel):
     customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="bookings")
     vehicle = models.ForeignKey("vehicles.Vehicle", on_delete=models.PROTECT, related_name="bookings")
 
+    booking_type = models.CharField(
+        max_length=10, choices=BookingType.choices, default=BookingType.DAILY
+    )
     start_date = models.DateField()
     end_date = models.DateField()
     pickup_location = models.CharField(max_length=255, blank=True)
@@ -52,6 +59,10 @@ class Booking(TimeStampedModel):
     # Price snapshot taken when the booking is created; null while price is "on request".
     rental_days = models.PositiveIntegerField(default=1)
     daily_rate = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    monthly_rate = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    full_months = models.PositiveSmallIntegerField(default=0)
+    extra_days = models.PositiveSmallIntegerField(default=0)
+    extra_days_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     total_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
 
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
@@ -75,6 +86,13 @@ class Booking(TimeStampedModel):
         ]
         constraints = [
             models.CheckConstraint(condition=Q(end_date__gte=F("start_date")), name="booking_end_not_before_start"),
+            models.CheckConstraint(
+                condition=Q(monthly_rate__isnull=True) | Q(monthly_rate__gte=0),
+                name="booking_monthly_rate_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=Q(extra_days_amount__gte=0), name="booking_extra_amount_non_negative"
+            ),
             models.UniqueConstraint(
                 fields=["customer", "client_token"], condition=Q(client_token__isnull=False),
                 name="booking_unique_client_token_per_customer",

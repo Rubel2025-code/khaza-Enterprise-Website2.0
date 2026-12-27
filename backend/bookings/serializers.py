@@ -1,4 +1,5 @@
 from django.conf import settings
+from datetime import datetime, timedelta
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -83,6 +84,18 @@ class BookingCreateSerializer(serializers.Serializer):
     def validate(self, attrs):
         start, end = attrs["start_date"], attrs["end_date"]
         errors = {}
+        pickup_time = attrs.get("pickup_time")
+        dropoff_time = attrs.get("dropoff_time")
+
+        # Enforce a minimum 2-hour rental duration when both times are provided.
+        if end >= start and pickup_time and dropoff_time:
+            pickup_datetime = datetime.combine(start, pickup_time)
+            dropoff_datetime = datetime.combine(end, dropoff_time)
+
+            if dropoff_datetime - pickup_datetime < timedelta(hours=2):
+                errors["dropoff_time"] = [
+                    "Drop-off must be at least 2 hours after pick-up."
+                ]
         if start < timezone.localdate():
             errors["start_date"] = ["Start date cannot be in the past."]
         if end < start:
@@ -136,15 +149,31 @@ class AdminBookingSerializer(BookingSerializer):
         return {"id": user.id, "full_name": user.full_name} if user else None
 
 
+
 class AdminBookingStatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=[
-        Booking.Status.CONFIRMED, Booking.Status.REJECTED, Booking.Status.CANCELLED, Booking.Status.COMPLETED,
+        Booking.Status.CONFIRMED,
+        Booking.Status.REJECTED,
+        Booking.Status.CANCELLED,
+        Booking.Status.COMPLETED,
     ])
-    note = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
+    note = serializers.CharField(
+        max_length=1000,
+        required=False,
+        allow_blank=True,
+        default="",
+    )
 
     def validate(self, attrs):
-        needs_reason = attrs["status"] in (Booking.Status.REJECTED, Booking.Status.CANCELLED)
+        needs_reason = attrs["status"] in (
+            Booking.Status.REJECTED,
+            Booking.Status.CANCELLED,
+        )
+
         if needs_reason and not attrs["note"].strip():
-            raise serializers.ValidationError({"note": ["A reason is required."]})
+            raise serializers.ValidationError({
+                "note": ["A reason is required."]
+            })
+
         attrs["note"] = attrs["note"].strip()
         return attrs

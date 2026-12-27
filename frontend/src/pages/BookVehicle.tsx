@@ -14,6 +14,39 @@ import { errorMessages } from "../utils/formErrors";
 import { formatDate, formatMoney } from "../utils/format";
 import { newClientToken } from "../utils/uuid";
 
+
+function isRentalDurationValid(
+  startDate: string,
+  endDate: string,
+  pickupTime: string,
+  dropoffTime: string
+): boolean {
+  // Both time fields are optional.
+  if (!startDate || !endDate || !pickupTime || !dropoffTime) {
+    return true;
+  }
+
+  // Convert dates into calendar-day numbers.
+  const [sy, sm, sd] = startDate.split("-").map(Number);
+  const [ey, em, ed] = endDate.split("-").map(Number);
+
+  const startDay = Date.UTC(sy, sm - 1, sd) / 86400000;
+  const endDay = Date.UTC(ey, em - 1, ed) / 86400000;
+
+  // Extract hours and minutes.
+  const [pickupHours, pickupMinutes] = pickupTime.split(":").map(Number);
+  const [dropoffHours, dropoffMinutes] = dropoffTime.split(":").map(Number);
+
+  const pickupTotal =
+    startDay * 1440 + pickupHours * 60 + pickupMinutes;
+
+  const dropoffTotal =
+    endDay * 1440 + dropoffHours * 60 + dropoffMinutes;
+
+  // Minimum rental duration: 120 minutes.
+  return dropoffTotal - pickupTotal >= 120;
+}
+
 interface BookingForm {
   startDate: string;
   endDate: string;
@@ -64,6 +97,12 @@ export default function BookVehicle() {
   const today = todayLocal();
   const maxDays = policies.data?.booking.max_rental_days ?? 90;
   const dates = checkBookingDates(form.startDate, form.endDate, today, maxDays);
+  const rentalDurationValid = isRentalDurationValid(
+  form.startDate,
+  form.endDate,
+  form.pickupTime,
+  form.dropoffTime
+);
 
   // Ask the server whether the vehicle is free for the chosen dates (the server re-checks when booking).
   const availabilityQuery = useAsyncData(
@@ -111,6 +150,7 @@ export default function BookVehicle() {
     else if (dates.message) problems.push(dates.message);
     if (!form.pickup.trim()) problems.push("Please tell us where you would like to be picked up.");
     if (unavailable) problems.push("This vehicle isn't available for the dates you chose. Please pick other dates.");
+    if (!rentalDurationValid) problems.push("Drop-off must be at least 2 hours after pick-up.");
     if (problems.length > 0) {
       setErrors(problems);
       return;
@@ -193,6 +233,9 @@ export default function BookVehicle() {
                   <FormField id="book-dropoff" label="Drop-off location" value={form.dropoff} onChange={setField("dropoff")} placeholder="Same as pick-up" />
                   <FormField id="book-pickup-time" label="Pick-up time" type="time" value={form.pickupTime} onChange={setField("pickupTime")} />
                   <FormField id="book-dropoff-time" label="Drop-off time" type="time" value={form.dropoffTime} onChange={setField("dropoffTime")} />
+                  {!rentalDurationValid && (
+                    <p className="text-sm text-red-600"> Drop-off must be at least 2 hours after pick-up.</p>
+                  )}
                 </div>
               </div>
 

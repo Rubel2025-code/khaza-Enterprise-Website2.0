@@ -68,6 +68,10 @@ class Vehicle(TimeStampedModel):
     daily_price = models.DecimalField(
         max_digits=10, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)]
     )
+    # NULL means the monthly rate is available on request, matching daily-price behavior.
+    monthly_price = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
     description = models.TextField(blank=True)
     features = models.JSONField(default=list, blank=True)
     is_available = models.BooleanField(default=True)
@@ -85,6 +89,10 @@ class Vehicle(TimeStampedModel):
             models.CheckConstraint(
                 condition=models.Q(daily_price__isnull=True) | models.Q(daily_price__gte=0),
                 name="vehicle_daily_price_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(monthly_price__isnull=True) | models.Q(monthly_price__gte=0),
+                name="vehicle_monthly_price_non_negative",
             ),
         ]
 

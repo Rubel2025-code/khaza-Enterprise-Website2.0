@@ -79,3 +79,49 @@ class PaymentStatusTests(TestCase):
         self.assertEqual(services.payment_status(Booking.objects.get(pk=booking.pk)), "rejected")
         Payment.objects.create(booking=booking, method=method, status="pending_verification", transaction_id="T2")
         self.assertEqual(services.payment_status(Booking.objects.get(pk=booking.pk)), "pending_verification")
+
+
+class MonthlyPricingTests(TestCase):
+    def setUp(self):
+        self.car = make_vehicle(monthly_price=Decimal("3100.00"))
+
+    def test_january_31_to_february_28_is_one_complete_month(self):
+        result = services.calculate_monthly_pricing(
+            self.car, date(2027, 1, 31), date(2027, 2, 28)
+        )
+        self.assertEqual(result["full_months"], 1)
+        self.assertEqual(result["extra_days"], 0)
+        self.assertEqual(result["total_amount"], Decimal("3100.00"))
+
+    def test_january_31_to_march_31_is_two_complete_months(self):
+        result = services.calculate_monthly_pricing(
+            self.car, date(2027, 1, 31), date(2027, 3, 31)
+        )
+        self.assertEqual(result["full_months"], 2)
+        self.assertEqual(result["extra_days"], 0)
+        self.assertEqual(result["total_amount"], Decimal("6200.00"))
+
+    def test_extra_days_use_actual_days_in_the_calendar_month(self):
+        result = services.calculate_monthly_pricing(
+            self.car, date(2027, 1, 31), date(2027, 3, 5)
+        )
+        self.assertEqual(result["full_months"], 1)
+        self.assertEqual(result["extra_days"], 5)
+        self.assertEqual(result["extra_days_amount"], Decimal("500.00"))
+        self.assertEqual(result["total_amount"], Decimal("3600.00"))
+
+    def test_leap_year_month_end_is_clamped_correctly(self):
+        result = services.calculate_monthly_pricing(
+            self.car, date(2028, 1, 31), date(2028, 2, 29)
+        )
+        self.assertEqual(result["full_months"], 1)
+        self.assertEqual(result["total_amount"], Decimal("3100.00"))
+
+    def test_missing_monthly_rate_is_price_on_request(self):
+        self.car.monthly_price = None
+        result = services.calculate_monthly_pricing(
+            self.car, date(2027, 1, 31), date(2027, 2, 28)
+        )
+        self.assertEqual(result["full_months"], 1)
+        self.assertIsNone(result["monthly_rate"])
+        self.assertIsNone(result["total_amount"])
