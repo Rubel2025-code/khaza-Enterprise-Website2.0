@@ -86,6 +86,7 @@ export interface Vehicle {
   seating_capacity: number;
   doors: number | null;
   daily_price: number | null;
+  monthly_price: number | null;
   is_available: boolean;
   is_featured: boolean;
   images: VehicleImage[];
@@ -116,6 +117,7 @@ export interface ContactPayload {
 
 export type BookingStatus = "pending" | "confirmed" | "cancelled" | "completed" | "rejected";
 export type PaymentStatus = "unpaid" | "pending_verification" | "paid" | "rejected" | "refunded";
+export type BookingType = "daily" | "monthly";
 
 export interface BookingVehicle {
   id: number;
@@ -133,6 +135,11 @@ export interface Booking {
   start_date: string;
   end_date: string;
   rental_days: number;
+  booking_type: BookingType;
+  monthly_rate: number | null;
+  full_months: number;
+  extra_days: number;
+  extra_days_amount: number | null;
   daily_rate: number | null;
   /** null = price on request. */
   total_amount: number | null;
@@ -164,6 +171,7 @@ export interface CreateBookingPayload {
   notes?: string;
   /** A fresh UUID per booking attempt: a retry or double click returns the original booking. */
   client_token?: string;
+  booking_type: BookingType;
 }
 
 export interface PaymentMethod {

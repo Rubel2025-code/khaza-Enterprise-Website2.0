@@ -11,9 +11,29 @@ from . import services
 from .models import Booking
 
 BOOKING_FIELDS = [
-    "reference", "status", "vehicle", "start_date", "end_date", "rental_days", "daily_rate", "total_amount",
-    "pickup_location", "dropoff_location", "pickup_time", "dropoff_time", "notes",
-    "payment_status", "can_cancel", "cancellation_deadline", "cancelled_at", "cancellation_reason", "created_at",
+    "reference",
+    "status",
+    "vehicle",
+    "booking_type",
+    "start_date",
+    "end_date",
+    "rental_days",
+    "daily_rate",
+    "monthly_rate",
+    "full_months",
+    "extra_days",
+    "total_amount",
+    "pickup_location",
+    "dropoff_location",
+    "pickup_time",
+    "dropoff_time",
+    "notes",
+    "payment_status",
+    "can_cancel",
+    "cancellation_deadline",
+    "cancelled_at",
+    "cancellation_reason",
+    "created_at",
 ]
 
 
@@ -45,6 +65,13 @@ class BookingSerializer(serializers.ModelSerializer):
 
     vehicle = BookingVehicleSerializer(read_only=True)
     daily_rate = serializers.DecimalField(max_digits=10, decimal_places=2, coerce_to_string=False, allow_null=True, read_only=True)
+    monthly_rate = serializers.DecimalField(
+    max_digits=10,
+    decimal_places=2,
+    coerce_to_string=False,
+    allow_null=True,
+    read_only=True,
+)
     total_amount = serializers.DecimalField(max_digits=12, decimal_places=2, coerce_to_string=False, allow_null=True, read_only=True)
     payment_status = serializers.SerializerMethodField()
     can_cancel = serializers.SerializerMethodField()
@@ -71,6 +98,10 @@ class BookingCreateSerializer(serializers.Serializer):
     vehicle = serializers.SlugRelatedField(
         slug_field="slug", queryset=Vehicle.objects.filter(is_archived=False),
         error_messages={"does_not_exist": "Vehicle not found."},
+    )
+    booking_type = serializers.ChoiceField(
+        choices=Booking.BookingType.choices,
+        default=Booking.BookingType.DAILY,
     )
     start_date = serializers.DateField()
     end_date = serializers.DateField()
