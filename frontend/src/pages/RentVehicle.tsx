@@ -209,7 +209,7 @@ const RentVehicle: React.FC = () => {
               {highlights.map((car) => (
                 <div
                   key={car.id}
-                  className="shrink-0 snap-start w-[88%] sm:w-[calc(50%-14px)] lg:w-[calc((100%-56px)/3)]"
+                  className="shrink-0 snap-start w-[calc((100%-28px)/1.5)] sm:w-[calc((100%-56px)/2.5)] lg:w-[calc((100%-84px)/3.5)]"
                 >
                   <CarCard car={car} onClick={openCar} />
                 </div>
