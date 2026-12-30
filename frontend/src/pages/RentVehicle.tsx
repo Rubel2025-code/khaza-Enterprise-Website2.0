@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import CarCard from "../components/CarCard";
 import CarDetailModal from "../components/CarDetailModal";
@@ -17,9 +18,8 @@ const ALL_CATEGORIES: ("All" | CategoryType)[] = ["All", ...CATEGORIES];
 const SEARCH_DEBOUNCE_MS = 350;
 
 const RentVehicle: React.FC = () => {
-  // The address bar is the source of truth for the filters, so a filtered list can be shared or bookmarked,
-  // and the home page's "Search Cars" can send visitors here with their dates already applied.
   const [params, setParams] = useSearchParams();
+
   const activeCategory = pickOption(params.get("category"), CATEGORIES) || "All";
   const urlSearch = params.get("search") ?? "";
   const transmission = pickOption(params.get("transmission"), TRANSMISSIONS);
@@ -32,11 +32,24 @@ const RentVehicle: React.FC = () => {
   const [searchInput, setSearchInput] = useState(urlSearch);
   const [selected, setSelected] = useState<{ car: Car; openId: number } | null>(null);
 
+  // Reference to the horizontal Highlights carousel.
+  const highlightsRef = useRef<HTMLDivElement>(null);
+
+  const scrollHighlights = (direction: "left" | "right") => {
+    const container = highlightsRef.current;
+    if (!container) return;
+
+    container.scrollBy({
+      left: direction === "right" ? container.clientWidth * 0.8 : -container.clientWidth * 0.8,
+      behavior: "smooth",
+    });
+  };
+
   const updateParams = useCallback(
     (changes: Record<string, string>) => {
       setParams(
         (previous) => {
-          const next = new URLSearchParams(previous); // keeps other values, e.g. pick-up details from the home page
+          const next = new URLSearchParams(previous);
           for (const [key, value] of Object.entries(changes)) {
             if (value) next.set(key, value);
             else next.delete(key);
@@ -49,15 +62,18 @@ const RentVehicle: React.FC = () => {
     [setParams],
   );
 
-  // Typing is applied to the list after a short pause, not on every keystroke.
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (searchInput.trim() !== urlSearch) updateParams({ search: searchInput.trim() });
+      if (searchInput.trim() !== urlSearch) {
+        updateParams({ search: searchInput.trim() });
+      }
     }, SEARCH_DEBOUNCE_MS);
+
     return () => clearTimeout(timer);
   }, [searchInput, urlSearch, updateParams]);
 
   const datesToSend = range.active && range.valid;
+
   const filters = useMemo<VehicleFilters>(
     () => ({
       category: activeCategory === "All" ? undefined : activeCategory,
@@ -70,54 +86,135 @@ const RentVehicle: React.FC = () => {
     [activeCategory, urlSearch, transmission, fuel, datesToSend, startDate, endDate],
   );
 
-  const vehicles = useAsyncData((signal) => listVehicles(filters, signal), JSON.stringify(filters));
-  const featured = useAsyncData((signal) => listVehicles({ is_featured: true }, signal), "featured");
+  const vehicles = useAsyncData(
+    (signal) => listVehicles(filters, signal),
+    JSON.stringify(filters),
+  );
 
-  const cars = useMemo(() => vehicles.data?.results.map(toCar) ?? [], [vehicles.data]);
-  const highlights = useMemo(() => featured.data?.results.map(toCar) ?? [], [featured.data]);
+  const featured = useAsyncData(
+    (signal) => listVehicles({ is_featured: true }, signal),
+    "featured",
+  );
 
-  // The list has no description/features: fetch them when a card is opened.
+  const cars = useMemo(
+    () => vehicles.data?.results.map(toCar) ?? [],
+    [vehicles.data],
+  );
+
+  const highlights = useMemo(
+    () => featured.data?.results.map(toCar) ?? [],
+    [featured.data],
+  );
+
   const slug = selected?.car.slug;
+
   const detail = useAsyncData(
     (signal) => (slug ? getVehicle(slug, signal) : Promise.resolve(null)),
     selected ? `${slug}@${selected.openId}` : "closed",
   );
-  const detailReady = detail.status === "success" && detail.data != null && detail.data.slug === slug;
+
+  const detailReady =
+    detail.status === "success" &&
+    detail.data != null &&
+    detail.data.slug === slug;
+
   const modalCar = useMemo<Car | null>(() => {
     if (!selected) return null;
-    return detailReady && detail.data ? { ...selected.car, ...toCar(detail.data) } : selected.car;
+
+    return detailReady && detail.data
+      ? { ...selected.car, ...toCar(detail.data) }
+      : selected.car;
   }, [selected, detailReady, detail.data]);
-  const detailsStatus = detailReady ? "ready" : detail.status === "error" ? "error" : "loading";
 
-  const openCar = (car: Car) => setSelected({ car, openId: Date.now() });
+  const detailsStatus = detailReady
+    ? "ready"
+    : detail.status === "error"
+      ? "error"
+      : "loading";
 
-  const hasActiveFilters = Boolean(urlSearch || transmission || fuel || startDate || endDate || activeCategory !== "All");
+  const openCar = (car: Car) =>
+    setSelected({ car, openId: Date.now() });
+
+  const hasActiveFilters = Boolean(
+    urlSearch ||
+    transmission ||
+    fuel ||
+    startDate ||
+    endDate ||
+    activeCategory !== "All",
+  );
+
   const clearFilters = () => {
     setSearchInput("");
-    updateParams({ search: "", transmission: "", fuel_type: "", start_date: "", end_date: "", category: "" });
+    updateParams({
+      search: "",
+      transmission: "",
+      fuel_type: "",
+      start_date: "",
+      end_date: "",
+      category: "",
+    });
   };
 
   return (
     <div className="bg-[#F8F5F2] min-h-screen font-['Barlow',sans-serif]">
-
       <HeroRent />
 
-      {/* Highlights */}
+      {/* Highlights - Horizontal Carousel */}
       {highlights.length > 0 && (
         <>
           <div className="max-w-7xl mx-auto px-6 pt-12 pb-2">
-            <p className="text-[#8B1A3A] font-semibold tracking-widest text-xs uppercase mb-2">
-              Top Picks
-            </p>
-            <h2 className="text-[#1A1A1A] font-bold text-4xl md:text-5xl tracking-tight font-['Barlow_Condensed',sans-serif]">
-              Highlights
-            </h2>
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <p className="text-[#8B1A3A] font-semibold tracking-widest text-xs uppercase mb-2">
+                  Top Picks
+                </p>
+
+                <h2 className="text-[#1A1A1A] font-bold text-4xl md:text-5xl tracking-tight font-['Barlow_Condensed',sans-serif]">
+                  Highlights
+                </h2>
+              </div>
+
+              {/* Carousel navigation buttons */}
+              {highlights.length > 1 && (
+                <div className="flex gap-2 pb-1">
+                  <button
+                    type="button"
+                    onClick={() => scrollHighlights("left")}
+                    aria-label="Scroll highlights left"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8B1A3A] text-[#8B1A3A] transition-all hover:bg-[#8B1A3A] hover:text-white"
+                  >
+                    <span className="text-2xl leading-none">‹</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => scrollHighlights("right")}
+                    aria-label="Scroll highlights right"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8B1A3A] text-[#8B1A3A] transition-all hover:bg-[#8B1A3A] hover:text-white"
+                  >
+                    <span className="text-2xl leading-none">›</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="max-w-7xl mx-auto px-6 pb-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
-            {highlights.map((car) => (
-              <CarCard key={car.id} car={car} onClick={openCar} />
-            ))}
+          {/* Scrollable cards */}
+          <div className="max-w-7xl mx-auto px-6 pb-14">
+            <div
+              ref={highlightsRef}
+              className="flex gap-7 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {highlights.map((car) => (
+                <div
+                  key={car.id}
+                  className="shrink-0 snap-start w-[88%] sm:w-[calc(50%-14px)] lg:w-[calc((100%-56px)/3)]"
+                >
+                  <CarCard car={car} onClick={openCar} />
+                </div>
+              ))}
+            </div>
           </div>
         </>
       )}
@@ -139,9 +236,12 @@ const RentVehicle: React.FC = () => {
             {cat}
           </button>
         ))}
+
         <div className="ml-auto flex items-center pr-1 pl-4">
           <span className="text-xs text-gray-400 italic whitespace-nowrap">
-            {vehicles.data ? `${vehicles.data.count} vehicle${vehicles.data.count !== 1 ? "s" : ""}` : ""}
+            {vehicles.data
+              ? `${vehicles.data.count} vehicle${vehicles.data.count !== 1 ? "s" : ""}`
+              : ""}
           </span>
         </div>
       </div>
@@ -166,7 +266,9 @@ const RentVehicle: React.FC = () => {
       {/* All Vehicles */}
       <div className="max-w-7xl mx-auto px-6 pt-10 pb-2">
         <h2 className="text-[#1A1A1A] font-bold text-3xl md:text-4xl tracking-tight font-['Barlow_Condensed',sans-serif]">
-          {activeCategory === "All" ? "All Vehicles" : `${activeCategory} Vehicles`}
+          {activeCategory === "All"
+            ? "All Vehicles"
+            : `${activeCategory} Vehicles`}
         </h2>
       </div>
 
@@ -186,14 +288,23 @@ const RentVehicle: React.FC = () => {
         </div>
       ) : (
         <EmptyState
-          message={datesToSend ? "No vehicles are available for those dates." : "No vehicles match your search."}
+          message={
+            datesToSend
+              ? "No vehicles are available for those dates."
+              : "No vehicles match your search."
+          }
           actionLabel="Clear filters"
           onAction={clearFilters}
         />
       )}
 
       <Comments />
-      <CarDetailModal car={modalCar} detailsStatus={detailsStatus} onClose={() => setSelected(null)} />
+
+      <CarDetailModal
+        car={modalCar}
+        detailsStatus={detailsStatus}
+        onClose={() => setSelected(null)}
+      />
     </div>
   );
 };
