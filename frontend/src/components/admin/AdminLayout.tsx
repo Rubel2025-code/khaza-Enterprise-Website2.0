@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   FiGrid,
@@ -68,6 +69,47 @@ interface BookingNotification {
   read: boolean;
 }
 
+const LAST_BOOKING_CHECK_KEY = "khaza_admin_last_booking_check";
+const BOOKING_NOTIFICATIONS_KEY = "khaza_admin_booking_notifications";
+
+function loadSavedNotifications(): BookingNotification[] {
+  try {
+    const saved = localStorage.getItem(BOOKING_NOTIFICATIONS_KEY);
+    if (!saved) return [];
+
+    const parsed: unknown = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) return [];
+
+    return parsed.filter(
+      (item): item is BookingNotification =>
+        item !== null &&
+        typeof item === "object" &&
+        typeof item.reference === "string" &&
+        typeof item.customer === "string" &&
+        typeof item.vehicle === "string" &&
+        typeof item.created_at === "string" &&
+        typeof item.read === "boolean"
+    );
+  } catch {
+    return [];
+  }
+}
+
+function latestBookingTimestamp(
+  bookings: RecentBooking[]
+): string | null {
+  const timestamps = bookings
+    .map((booking) => booking.created_at)
+    .filter((value) => !Number.isNaN(Date.parse(value)));
+
+  if (timestamps.length === 0) return null;
+
+  return timestamps.reduce((latest, current) =>
+    Date.parse(current) > Date.parse(latest) ? current : latest
+  );
+}
+
 function formatNotificationDate(value: string): string {
   const date = new Date(value);
 
@@ -83,25 +125,45 @@ function formatNotificationDate(value: string): string {
   });
 }
 
-export default function AdminLayout({ children }: { children: ReactNode }) {
+export default function AdminLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<BookingNotification[]>([]);
 
-  const knownReferences = useRef<Set<string> | null>(null);
+  const [notifications, setNotifications] = useState<BookingNotification[]>(
+    loadSavedNotifications
+  );
 
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
   const title = titles[location.pathname] || "Management";
 
-  const unreadCount = notifications.filter((item) => !item.read).length;
+  const unreadCount = notifications.filter(
+    (item) => !item.read
+  ).length;
 
+  const signOut = async () => {
+    await logout();
+    navigate("/", { replace: true });
+  };
+
+  // Check for new bookings every 15 seconds.
   useEffect(() => {
     let active = true;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
+    let lastCheckedAt = localStorage.getItem(
+      LAST_BOOKING_CHECK_KEY
+    );
+
     const checkForNewBookings = async () => {
+      const requestStartedAt = new Date().toISOString();
+
       try {
         const data = await api.get<DashboardActivity>(
           "/admin/dashboard/activity/"
@@ -110,24 +172,30 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         if (!active) return;
 
         const recentBookings = data.recent_bookings ?? [];
+        const latestTimestamp = latestBookingTimestamp(recentBookings);
 
-        // The first successful request establishes the baseline.
-        // Existing bookings will not be shown as new notifications.
-        if (knownReferences.current === null) {
-          knownReferences.current = new Set(
-            recentBookings.map((booking) => booking.reference)
+        // First-ever use: establish a baseline without notifying
+        // about historical bookings.
+        if (lastCheckedAt === null) {
+          lastCheckedAt = latestTimestamp ?? requestStartedAt;
+
+          localStorage.setItem(
+            LAST_BOOKING_CHECK_KEY,
+            lastCheckedAt
           );
         } else {
-          const newBookings = recentBookings.filter(
-            (booking) =>
-              !knownReferences.current!.has(booking.reference)
-          );
+          const previousTimestamp = Date.parse(lastCheckedAt);
+
+          const newBookings = recentBookings.filter((booking) => {
+            const createdAt = Date.parse(booking.created_at);
+
+            return (
+              !Number.isNaN(createdAt) &&
+              createdAt > previousTimestamp
+            );
+          });
 
           if (newBookings.length > 0) {
-            for (const booking of recentBookings) {
-              knownReferences.current.add(booking.reference);
-            }
-
             const newNotifications: BookingNotification[] =
               newBookings.map((booking) => ({
                 reference: booking.reference,
@@ -139,14 +207,38 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 read: false,
               }));
 
-            setNotifications((previous) =>
-              [...newNotifications, ...previous].slice(0, 30)
+            setNotifications((previous) => {
+              const existingReferences = new Set(
+                previous.map((item) => item.reference)
+              );
+
+              const uniqueNotifications = newNotifications.filter(
+                (item) => !existingReferences.has(item.reference)
+              );
+
+              return [...uniqueNotifications, ...previous].slice(0, 30);
+            });
+          }
+
+          // Advance the timestamp only to the latest booking
+          // actually returned by the API.
+          if (
+            latestTimestamp &&
+            Date.parse(latestTimestamp) > previousTimestamp
+          ) {
+            lastCheckedAt = latestTimestamp;
+
+            localStorage.setItem(
+              LAST_BOOKING_CHECK_KEY,
+              latestTimestamp
             );
           }
         }
       } catch (error) {
-        // Keep the admin interface working if a polling request fails.
-        console.error("Could not check booking notifications:", error);
+        console.error(
+          "Could not check booking notifications:",
+          error
+        );
       } finally {
         if (active) {
           timeoutId = setTimeout(checkForNewBookings, 15000);
@@ -165,6 +257,15 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Save notifications across page refreshes.
+  useEffect(() => {
+    localStorage.setItem(
+      BOOKING_NOTIFICATIONS_KEY,
+      JSON.stringify(notifications)
+    );
+  }, [notifications]);
+
+  // Mark a notification as read only when clicked.
   const markNotificationAsRead = (reference: string) => {
     setNotifications((previous) =>
       previous.map((item) =>
@@ -178,16 +279,15 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     navigate("/admin/bookings");
   };
 
-  const signOut = async () => {
-    await logout();
-    navigate("/", { replace: true });
-  };
-
   const sidebar = (
     <aside className="flex h-full flex-col bg-[#35101f] text-white">
       <div className="flex h-[82px] items-center gap-3 border-b border-white/10 px-5">
         <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-white p-1.5">
-          <img src={logo} alt="Khaza Enterprise" className="h-full w-full object-contain" />
+          <img
+            src={logo}
+            alt="Khaza Enterprise"
+            className="h-full w-full object-contain"
+          />
         </div>
 
         <div className="min-w-0 flex-1">
@@ -209,39 +309,46 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </div>
 
       <nav className="admin-sidebar-scroll flex-1 overflow-y-auto px-3 py-5">
-        {(["WORKSPACE", "MANAGEMENT", "CONTENT", "SETTINGS"] as const).map((group) => (
-          <div key={group} className="mb-5">
-            <p className="mb-2 px-3 text-[9px] font-bold tracking-[.2em] text-[#b98b9b]">
-              {group}
-            </p>
+        {(["WORKSPACE", "MANAGEMENT", "CONTENT", "SETTINGS"] as const).map(
+          (group) => (
+            <div key={group} className="mb-5">
+              <p className="mb-2 px-3 text-[9px] font-bold tracking-[.2em] text-[#b98b9b]">
+                {group}
+              </p>
 
-            <div className="space-y-1">
-              {navigation.filter((item) => item.group === group).map((item) => {
-                const Icon = item.icon;
+              <div className="space-y-1">
+                {navigation
+                  .filter((item) => item.group === group)
+                  .map((item) => {
+                    const Icon = item.icon;
 
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) =>
-                      `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all ${
-                        isActive
-                          ? "bg-[#8b2949] text-white shadow-lg shadow-black/10"
-                          : "text-[#e3cfd6] hover:bg-white/8 hover:text-white"
-                      }`
-                    }
-                  >
-                    <Icon size={17} className="shrink-0 opacity-90" />
-                    <span className="flex-1">{item.label}</span>
-                    <FiChevronRight size={14} className="opacity-0 transition group-[.active]:opacity-70" />
-                  </NavLink>
-                );
-              })}
+                    return (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.end}
+                        onClick={() => setMobileOpen(false)}
+                        className={({ isActive }) =>
+                          `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all ${
+                            isActive
+                              ? "bg-[#8b2949] text-white shadow-lg shadow-black/10"
+                              : "text-[#e3cfd6] hover:bg-white/8 hover:text-white"
+                          }`
+                        }
+                      >
+                        <Icon size={17} className="shrink-0 opacity-90" />
+                        <span className="flex-1">{item.label}</span>
+                        <FiChevronRight
+                          size={14}
+                          className="opacity-0 transition group-[.active]:opacity-70"
+                        />
+                      </NavLink>
+                    );
+                  })}
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        )}
       </nav>
 
       <div className="border-t border-white/10 p-3">
@@ -251,14 +358,16 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           rel="noreferrer"
           className="mb-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs text-[#e3cfd6] hover:bg-white/8 hover:text-white"
         >
-          <FiExternalLink size={16} /> View website
+          <FiExternalLink size={16} />
+          View website
         </a>
 
         <button
           onClick={() => void signOut()}
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold text-[#f1dce3] hover:bg-white/10"
         >
-          <FiLogOut size={16} /> Sign out
+          <FiLogOut size={16} />
+          Sign out
         </button>
       </div>
     </aside>
@@ -277,6 +386,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             className="absolute inset-0 bg-black/50"
             onClick={() => setMobileOpen(false)}
           />
+
           <div className="relative h-full w-[280px] max-w-[85vw] shadow-2xl">
             {sidebar}
           </div>
@@ -323,7 +433,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
                 aria-expanded={notificationsOpen}
                 title="Notifications"
-                onClick={() => setNotificationsOpen((open) => !open)}
+                onClick={() =>
+                  setNotificationsOpen((open) => !open)
+                }
                 className={`relative rounded-xl p-2 transition ${
                   notificationsOpen
                     ? "bg-[#fbf0f3] text-[#8b1a3a]"
@@ -369,9 +481,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                           <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#f8eef2] text-[#8b1a3a]">
                             <FiCheck size={20} />
                           </div>
+
                           <p className="text-sm font-semibold text-[#49323b]">
                             No new bookings
                           </p>
+
                           <p className="mt-1 text-xs text-[#927e86]">
                             New booking notifications will appear here.
                           </p>
@@ -381,7 +495,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                           <button
                             key={item.reference}
                             type="button"
-                            onClick={() => markNotificationAsRead(item.reference)}
+                            onClick={() =>
+                              markNotificationAsRead(item.reference)
+                            }
                             className={`flex w-full gap-3 border-b border-[#f4edf0] px-4 py-3.5 text-left transition hover:bg-[#fcf7f9] ${
                               item.read ? "bg-white" : "bg-[#fff8fa]"
                             }`}
@@ -402,7 +518,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                               </div>
 
                               <p className="mt-1 text-xs text-[#604a53]">
-                                <span className="font-semibold">{item.customer}</span>
+                                <span className="font-semibold">
+                                  {item.customer}
+                                </span>
                                 {" booked "}
                                 {item.vehicle}.
                               </p>
